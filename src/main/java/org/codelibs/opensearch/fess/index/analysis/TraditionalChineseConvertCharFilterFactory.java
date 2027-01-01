@@ -30,7 +30,9 @@ import org.opensearch.index.analysis.CharFilterFactory;
 
 public class TraditionalChineseConvertCharFilterFactory extends AbstractCharFilterFactory {
 
-    private static final String FACTORY = "org.opensearch.index.analysis.STConvertCharFilterFactory";
+    /** The factory class of analysis-stconvert: the name in the infinilabs builds first, then the one in a fork of it. */
+    private static final String[] FACTORIES = { "com.infinilabs.stconvert.opensearch.STConvertCharFilterFactory",
+            "org.opensearch.index.analysis.STConvertCharFilterFactory" };
 
     private CharFilterFactory charFilterFactory = null;
 
@@ -38,10 +40,16 @@ public class TraditionalChineseConvertCharFilterFactory extends AbstractCharFilt
             final Settings settings, final FessAnalysisService fessAnalysisService) {
         super(indexSettings, name);
 
-        final Class<?> charFilterFactoryClass = fessAnalysisService.loadClass(FACTORY);
-        if (charFilterFactoryClass != null) {
+        for (final String factory : FACTORIES) {
+            final Class<?> charFilterFactoryClass = fessAnalysisService.loadClass(factory);
+            if (charFilterFactoryClass == null) {
+                if (logger.isDebugEnabled()) {
+                    logger.debug("{} is not found.", factory);
+                }
+                continue;
+            }
             if (logger.isDebugEnabled()) {
-                logger.debug("{} is found.", FACTORY);
+                logger.debug("{} is found.", factory);
             }
             charFilterFactory = AccessController.doPrivileged((PrivilegedAction<CharFilterFactory>) () -> {
                 try {
@@ -49,11 +57,10 @@ public class TraditionalChineseConvertCharFilterFactory extends AbstractCharFilt
                             charFilterFactoryClass.getConstructor(IndexSettings.class, Environment.class, String.class, Settings.class);
                     return (CharFilterFactory) constructor.newInstance(indexSettings, env, name, settings);
                 } catch (final Exception e) {
-                    throw new OpenSearchException("Failed to load " + FACTORY, e);
+                    throw new OpenSearchException("Failed to load " + factory, e);
                 }
             });
-        } else if (logger.isDebugEnabled()) {
-            logger.debug("{} is not found.", FACTORY);
+            break;
         }
     }
 

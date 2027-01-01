@@ -18,6 +18,7 @@ package org.codelibs.opensearch.fess.index.analysis;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -33,6 +34,7 @@ import org.opensearch.common.settings.Settings;
 import org.opensearch.core.index.Index;
 import org.opensearch.env.Environment;
 import org.opensearch.index.IndexSettings;
+import org.opensearch.index.analysis.CharFilterFactory;
 
 public class TraditionalChineseConvertCharFilterFactoryTest {
 
@@ -57,6 +59,44 @@ public class TraditionalChineseConvertCharFilterFactoryTest {
         fessAnalysisService = mock(FessAnalysisService.class);
 
         when(fessAnalysisService.loadClass(anyString())).thenReturn(null);
+    }
+
+    /** Stands in for the factory of analysis-stconvert, which is not on the test class path. */
+    public static class FakeConvertCharFilterFactory implements CharFilterFactory {
+        static final Reader CONVERTED = new StringReader("converted");
+
+        public FakeConvertCharFilterFactory(final IndexSettings indexSettings, final Environment env, final String name,
+                final Settings settings) {
+        }
+
+        @Override
+        public String name() {
+            return "fake";
+        }
+
+        @Override
+        public Reader create(final Reader reader) {
+            return CONVERTED;
+        }
+    }
+
+    @Test
+    public void testDelegatesToStConvertFactory() {
+        assertDelegates("com.infinilabs.stconvert.opensearch.STConvertCharFilterFactory");
+    }
+
+    @Test
+    public void testDelegatesToForkedStConvertFactory() {
+        assertDelegates("org.opensearch.index.analysis.STConvertCharFilterFactory");
+    }
+
+    private void assertDelegates(final String className) {
+        doReturn(FakeConvertCharFilterFactory.class).when(fessAnalysisService).loadClass(className);
+
+        final TraditionalChineseConvertCharFilterFactory factory = new TraditionalChineseConvertCharFilterFactory(indexSettings,
+                environment, "test", Settings.EMPTY, fessAnalysisService);
+
+        assertSame(FakeConvertCharFilterFactory.CONVERTED, factory.create(new StringReader("繁體中文")));
     }
 
     @Test
